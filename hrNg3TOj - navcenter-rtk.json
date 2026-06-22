@@ -248,12 +248,12 @@
         "black_light": ""
     },
     "powerUps": [],
-    "dateLastActivity": "2026-06-22T11:30:47.585Z",
-    "dateLastView": "2026-06-22T11:31:00.364Z",
+    "dateLastActivity": "2026-06-22T11:39:33.383Z",
+    "dateLastView": "2026-06-22T11:39:33.466Z",
     "shortUrl": "https://trello.com/b/hrNg3TOj",
     "idTags": [],
     "datePluginDisable": null,
-    "ixUpdate": "963",
+    "ixUpdate": "968",
     "templateGallery": null,
     "enterpriseOwned": false,
     "idBoardSource": null,
@@ -268,6 +268,53 @@
     "idMemberCreator": "4f0a8992525bbe550781ec69",
     "type": null,
     "actions": [
+        {
+            "id": "6a391ef527bf7374c7965e96",
+            "idMemberCreator": "4f0a8992525bbe550781ec69",
+            "data": {
+                "old": {
+                    "desc": ""
+                },
+                "card": {
+                    "desc": "Astinak előkészítés végett",
+                    "id": "6a354908ce0cdb898ce712fa",
+                    "name": "pathforge: more fields, change inner representation to obj instead of lat+lon",
+                    "idShort": 44,
+                    "shortLink": "NKus3PXi"
+                },
+                "board": {
+                    "id": "69b7ffabd03a4553e39114c1",
+                    "name": "navcenter-rtk",
+                    "shortLink": "hrNg3TOj"
+                },
+                "list": {
+                    "id": "6a391cbd1a1a70874033118c",
+                    "name": "report"
+                }
+            },
+            "agenticIdentity": null,
+            "appCreator": null,
+            "type": "updateCard",
+            "date": "2026-06-22T11:39:33.396Z",
+            "limits": null,
+            "memberCreator": {
+                "id": "4f0a8992525bbe550781ec69",
+                "activityBlocked": false,
+                "avatarHash": "7d9fb7a6ac7eb6d8bc6012fa5d20af42",
+                "avatarUrl": "https://trello-members.s3.amazonaws.com/4f0a8992525bbe550781ec69/7d9fb7a6ac7eb6d8bc6012fa5d20af42",
+                "fullName": "ern0",
+                "idMemberReferrer": null,
+                "initials": "E",
+                "nonPublic": {
+                    "fullName": "ern0",
+                    "initials": "E",
+                    "avatarUrl": "https://trello-members.s3.amazonaws.com/4f0a8992525bbe550781ec69/7d9fb7a6ac7eb6d8bc6012fa5d20af42",
+                    "avatarHash": "7d9fb7a6ac7eb6d8bc6012fa5d20af42"
+                },
+                "nonPublicAvailable": true,
+                "username": "ern0"
+            }
+        },
         {
             "id": "6a391cf4e15d4d6ecdca6348",
             "idMemberCreator": "4f0a8992525bbe550781ec69",
@@ -22551,7 +22598,7 @@
                 "checkItemsChecked": 0,
                 "checkItemsEarliestDue": null,
                 "comments": 0,
-                "description": false,
+                "description": true,
                 "due": null,
                 "dueComplete": false,
                 "lastUpdatedByAi": false,
@@ -22577,10 +22624,10 @@
             "creationMethodLoadingStartedAt": null,
             "dueComplete": false,
             "dateClosed": null,
-            "dateLastActivity": "2026-06-22T11:30:47.585Z",
+            "dateLastActivity": "2026-06-22T11:39:33.383Z",
             "dateCompleted": null,
             "dateViewedByCreator": null,
-            "desc": "",
+            "desc": "Astinak előkészítés végett",
             "descData": {
                 "emoji": {}
             },

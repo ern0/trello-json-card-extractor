@@ -32,10 +32,10 @@ def find_list_id(json_file, list_name):
 
     return None
 
-def get_card_names(json_file, list_id):
+def get_card_data_from_actions(json_file, list_id):
     """
-    Get all card names from updateCard actions where the card is in the specified list.
-    Skips items that don't have both 'listBefore' and 'listAfter'.
+    Get all card names and descriptions from updateCard actions.
+    Also checks for description updates specifically.
     """
     try:
         with open(json_file, 'r') as f:
@@ -51,38 +51,89 @@ def get_card_names(json_file, list_id):
         print("Error: 'actions' key not found in JSON.", file=sys.stderr)
         sys.exit(1)
 
-    card_names = []
+    card_info = {}  # Store card info by card ID
 
-    # Scan through all actions for card updates
+    # First, get all cards from the 'cards' array if available
+    if 'cards' in data:
+        for card in data['cards']:
+            card_id = card.get('id')
+            if card_id:
+                card_info[card_id] = {
+                    'name': card.get('name', ''),
+                    'desc': card.get('desc', '')
+                }
+
+    # Then scan through actions to find which cards are in the target list
+    cards_in_list = set()
+
     for action in data['actions']:
-        # Only process updateCard actions
         if action.get('type') != 'updateCard':
             continue
 
         if 'data' not in action:
             continue
 
-        if 'listBefore' not in action['data'] and 'listAfter' not in action['data']:
+        # Skip if missing listBefore or listAfter
+        if 'listBefore' not in action['data'] or 'listAfter' not in action['data']:
             continue
 
         if 'card' not in action['data']:
             continue
 
-        card_names.append(action['data']['card']['name'])
+        # Check if the card is currently in the specified list
+        list_after = action['data']['listAfter']
+        if 'id' in list_after and list_after['id'] == list_id:
+            card_data = action['data']['card']
+            card_id = card_data.get('id')
+
+            if card_id:
+                cards_in_list.add(card_id)
+
+                # Update name if available in this action
+                if 'name' in card_data and card_id in card_info:
+                    card_info[card_id]['name'] = card_data['name']
+
+                # Check if this action contains description
+                if 'desc' in card_data and card_data['desc']:
+                    if card_id in card_info:
+                        card_info[card_id]['desc'] = card_data['desc']
+                    else:
+                        card_info[card_id] = {
+                            'name': card_data.get('name', ''),
+                            'desc': card_data['desc']
+                        }
+
+    # Get the card info for cards in the list
+    result = []
+    for card_id in cards_in_list:
+        if card_id in card_info:
+            result.append((card_info[card_id]['name'], card_info[card_id]['desc']))
+        else:
+            # Fallback: try to get info from actions
+            for action in data['actions']:
+                if action.get('type') == 'updateCard':
+                    if 'data' in action and 'card' in action['data']:
+                        if action['data']['card'].get('id') == card_id:
+                            card_data = action['data']['card']
+                            result.append((
+                                card_data.get('name', ''),
+                                card_data.get('desc', '')
+                            ))
+                            break
 
     # Remove duplicates while preserving order
     seen = set()
-    unique_card_names = []
-    for name in card_names:
+    unique_cards = []
+    for name, desc in result:
         if name not in seen:
             seen.add(name)
-            unique_card_names.append(name)
+            unique_cards.append((name, desc))
 
-    return unique_card_names
+    return unique_cards
 
 def main():
     # Set up command line argument parsing
-    parser = argparse.ArgumentParser(description='Find list ID and get card names from Trello JSON actions')
+    parser = argparse.ArgumentParser(description='Find list ID and get card names/descriptions from Trello JSON')
     parser.add_argument('--list', required=True, help='Specifies the list name to search for')
     parser.add_argument('--file', required=True, help='Specifies the JSON file to read')
 
@@ -96,14 +147,17 @@ def main():
         print("List not found", file=sys.stderr)
         sys.exit(1)
 
-    # Print the list ID
-    print(list_id)
+    # Get and print all card names and descriptions in this list
+    cards = get_card_data_from_actions(args.file, list_id)
 
-    # Get and print all card names in this list
-    card_names = get_card_names(args.file, list_id)
+    if not cards:
+        print("No cards found in this list", file=sys.stderr)
+        sys.exit(1)
 
-    for card_name in card_names:
-        print("CARD:", card_name)
+    for card_name, card_desc in cards:
+        print(card_name)
+        if card_desc:
+            print(f"  {card_desc}")
 
 if __name__ == "__main__":
     main()
