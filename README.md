@@ -1,5 +1,7 @@
 # Trello JSON Card Extractor
 
+**99% vibecoded**
+
 A Python script to extract card names and descriptions from a Trello JSON export, organized by list name, with HTML output.
 
 ## Features
