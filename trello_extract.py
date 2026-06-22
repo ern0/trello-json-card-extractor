@@ -1,187 +1,227 @@
 #!/usr/bin/env python3
+
 import json
 import argparse
 import sys
+from openpyxl import Workbook
 
-def find_list_id(json_file, list_name):
-    """
-    Find the ID of a list by scanning the 'actions' array in the JSON file.
-    Returns the list ID if found, None otherwise.
-    """
+
+def load_json(json_file):
     try:
-        with open(json_file, 'r') as f:
-            data = json.load(f)
+        with open(json_file, "r", encoding="utf-8") as f:
+            return json.load(f)
     except FileNotFoundError:
-        print(f"Error: File '{json_file}' not found.", file=sys.stderr)
+        print(f"Error: file '{json_file}' not found.", file=sys.stderr)
         sys.exit(1)
     except json.JSONDecodeError:
-        print(f"Error: Invalid JSON in file '{json_file}'.", file=sys.stderr)
+        print(f"Error: invalid JSON in '{json_file}'.", file=sys.stderr)
         sys.exit(1)
 
-    if 'actions' not in data:
-        print("Error: 'actions' key not found in JSON.", file=sys.stderr)
-        sys.exit(1)
 
-    # Find the list ID by matching list name
-    for action in data['actions']:
-        if 'data' in action and 'list' in action['data']:
-            list_data = action['data']['list']
-            if 'name' in list_data and list_data['name'] == list_name:
-                if 'id' in list_data:
-                    return list_data['id']
+def find_list_id(data, list_name):
+    for lst in data.get("lists", []):
+        if lst.get("name") == list_name:
+            return lst.get("id")
+
+    for action in data.get("actions", []):
+        list_data = action.get("data", {}).get("list")
+        if list_data and list_data.get("name") == list_name:
+            return list_data.get("id")
 
     return None
 
-def get_card_data_from_actions(json_file, list_id, reverse=False):
-    """
-    Get all card names and descriptions from updateCard actions.
-    Preserves the order of cards as they appear in the actions.
-    If reverse is True, reverses the card order.
-    """
-    try:
-        with open(json_file, 'r') as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File '{json_file}' not found.", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError:
-        print(f"Error: Invalid JSON in file '{json_file}'.", file=sys.stderr)
-        sys.exit(1)
 
-    if 'actions' not in data:
-        print("Error: 'actions' key not found in JSON.", file=sys.stderr)
-        sys.exit(1)
+def extract_checklists(data):
+    result = {}
 
-    card_info = {}  # Store card info by card ID
-    card_order = []  # Store card IDs in order of appearance
+    for checklist in data.get("checklists", []):
+        card_id = checklist.get("idCard")
 
-    # First, get all cards from the 'cards' array if available
-    if 'cards' in data:
-        for card in data['cards']:
-            card_id = card.get('id')
-            if card_id:
-                card_info[card_id] = {
-                    'name': card.get('name', ''),
-                    'desc': card.get('desc', '')
-                }
+        items = []
+        for item in checklist.get("checkItems", []):
+            mark = "☑" if item.get("state") == "complete" else "☐"
+            items.append({
+                "text": item.get("name", ""),
+                "checked": mark
+            })
 
-    # Scan through actions to find which cards are in the target list
-    # and preserve the order they appear in the actions
-    for action in data['actions']:
-        if action.get('type') != 'updateCard':
-            continue
-
-        if 'data' not in action:
-            continue
-
-        # Skip if missing listBefore or listAfter
-        if 'listBefore' not in action['data'] or 'listAfter' not in action['data']:
-            continue
-
-        if 'card' not in action['data']:
-            continue
-
-        # Check if the card is currently in the specified list
-        list_after = action['data']['listAfter']
-        if 'id' in list_after and list_after['id'] == list_id:
-            card_data = action['data']['card']
-            card_id = card_data.get('id')
-
-            if card_id and card_id not in card_order:
-                # Add to order list if not already there
-                card_order.append(card_id)
-
-                # Update name if available in this action
-                if 'name' in card_data:
-                    if card_id in card_info:
-                        card_info[card_id]['name'] = card_data['name']
-                    else:
-                        card_info[card_id] = {
-                            'name': card_data.get('name', ''),
-                            'desc': ''
-                        }
-
-                # Check if this action contains description
-                if 'desc' in card_data and card_data['desc']:
-                    if card_id in card_info:
-                        card_info[card_id]['desc'] = card_data['desc']
-                    else:
-                        card_info[card_id] = {
-                            'name': card_data.get('name', ''),
-                            'desc': card_data['desc']
-                        }
-
-    # If no cards found through actions, try to get cards from the cards array
-    if not card_order and 'cards' in data:
-        for card in data['cards']:
-            # Check if card belongs to the target list
-            if card.get('idList') == list_id:
-                card_id = card.get('id')
-                if card_id:
-                    card_order.append(card_id)
-                    if card_id not in card_info:
-                        card_info[card_id] = {
-                            'name': card.get('name', ''),
-                            'desc': card.get('desc', '')
-                        }
-
-    # Reverse the order if requested
-    if reverse:
-        card_order.reverse()
-
-    # Build result in the preserved order
-    result = []
-    for card_id in card_order:
-        if card_id in card_info:
-            result.append((card_info[card_id]['name'], card_info[card_id]['desc']))
-        else:
-            # Fallback: try to get info from actions
-            for action in data['actions']:
-                if action.get('type') == 'updateCard':
-                    if 'data' in action and 'card' in action['data']:
-                        if action['data']['card'].get('id') == card_id:
-                            card_data = action['data']['card']
-                            result.append((
-                                card_data.get('name', ''),
-                                card_data.get('desc', '')
-                            ))
-                            break
+        result.setdefault(card_id, []).append({
+            "name": checklist.get("name", ""),
+            "items": items
+        })
 
     return result
 
-def main():
-    # Set up command line argument parsing
-    parser = argparse.ArgumentParser(description='Find list ID and get card names/descriptions from Trello JSON')
-    parser.add_argument('--list', required=True, help='Specifies the list name to search for')
-    parser.add_argument('--file', required=True, help='Specifies the JSON file to read')
-    parser.add_argument('--reverse', action='store_true', help='Reverse the order of cards in the output')
 
-    # Parse arguments
+def get_cards(data, list_id, reverse=False):
+
+    cards_by_id = {}
+    card_order = []
+
+    for card in data.get("cards", []):
+        card_id = card.get("id")
+
+        cards_by_id[card_id] = {
+            "id": card_id,
+            "name": card.get("name", ""),
+            "desc": card.get("desc", ""),
+            "idList": card.get("idList")
+        }
+
+        if card.get("idList") == list_id:
+            card_order.append(card_id)
+
+    if reverse:
+        card_order.reverse()
+
+    result = []
+
+    for cid in card_order:
+        result.append(cards_by_id[cid])
+
+    return result
+
+
+def export_html(cards, checklists, outfile):
+
+    with open(outfile, "w", encoding="utf-8") as f:
+
+        f.write("""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Trello export</title>
+</head>
+<body>
+<ul>
+""")
+
+        for card in cards:
+
+            f.write(f"<li><b>{card['name']}</b>")
+
+            if card["desc"]:
+                desc = card["desc"].replace("\n", "<br>")
+                f.write(f"<br><i>{desc}</i>")
+
+            for cl in checklists.get(card["id"], []):
+
+                f.write(f"<br><b>{cl['name']}</b>")
+                f.write("<ul>")
+
+                for item in cl["items"]:
+                    f.write(
+                        f"<li>{item['checked']} {item['text']}</li>"
+                    )
+
+                f.write("</ul>")
+
+            f.write("</li>\n")
+
+        f.write("""
+</ul>
+</body>
+</html>
+""")
+
+
+def export_xlsx(cards, checklists, outfile):
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Trello"
+
+    ws.append([
+        "Card",
+        "Description",
+        "Checklist",
+        "Item",
+        "Done"
+    ])
+
+    for card in cards:
+
+        if card["id"] not in checklists:
+            ws.append([
+                card["name"],
+                card["desc"],
+                "",
+                "",
+                ""
+            ])
+            continue
+
+        first_row = True
+
+        for cl in checklists[card["id"]]:
+
+            for item in cl["items"]:
+
+                if first_row:
+                    ws.append([
+                        card["name"],
+                        card["desc"],
+                        cl["name"],
+                        item["text"],
+                        item["checked"]
+                    ])
+                    first_row = False
+                else:
+                    ws.append([
+                        "",
+                        "",
+                        cl["name"],
+                        item["text"],
+                        item["checked"]
+                    ])
+
+    wb.save(outfile)
+
+
+def main():
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("--list", required=True)
+    parser.add_argument("--file", required=True)
+    parser.add_argument(
+        "--output",
+        choices=["html", "xlsx"],
+        default="html"
+    )
+    parser.add_argument("--outfile")
+    parser.add_argument("--reverse", action="store_true")
+
     args = parser.parse_args()
 
-    # Find the list ID
-    list_id = find_list_id(args.file, args.list)
+    data = load_json(args.file)
+
+    list_id = find_list_id(data, args.list)
 
     if not list_id:
         print("List not found", file=sys.stderr)
         sys.exit(1)
 
-    # Get and print all card names and descriptions in this list
-    cards = get_card_data_from_actions(args.file, list_id, args.reverse)
+    cards = get_cards(data, list_id, args.reverse)
 
     if not cards:
-        print("No cards found in this list", file=sys.stderr)
+        print("No cards found", file=sys.stderr)
         sys.exit(1)
 
-    print("<html><body><ul>")
+    checklists = extract_checklists(data)
 
-    for card_name, card_desc in cards:
-        print(f" <li> {card_name}")
-        if card_desc:
-            print(f" <br/> <i> {card_desc} </i>")
-        print("</li>")
+    if args.outfile:
+        outfile = args.outfile
+    else:
+        outfile = "report.html" if args.output == "html" else "report.xlsx"
 
-    print("</ul></body></html>")
+    if args.output == "html":
+        export_html(cards, checklists, outfile)
+    else:
+        export_xlsx(cards, checklists, outfile)
+
+    print(f"Written: {outfile}")
+
 
 if __name__ == "__main__":
     main()
