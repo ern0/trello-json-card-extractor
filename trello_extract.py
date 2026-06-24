@@ -3,18 +3,16 @@
 import json
 import argparse
 import sys
+import html
 from openpyxl import Workbook
 
 
 def load_json(json_file):
     try:
-        with open(json_file, "r", encoding="utf-8") as f:
+        with open(json_file, 'r', encoding='utf-8') as f:
             return json.load(f)
-    except FileNotFoundError:
-        print(f"Error: file '{json_file}' not found.", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError:
-        print(f"Error: invalid JSON in '{json_file}'.", file=sys.stderr)
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -54,7 +52,7 @@ def extract_checklists(data):
 
 
 def get_cards(data, list_id, reverse=False):
-
+    """Get non-archived cards belonging to list_id, in board order."""
     cards_by_id = {}
     card_order = []
 
@@ -68,18 +66,13 @@ def get_cards(data, list_id, reverse=False):
             "idList": card.get("idList")
         }
 
-        if card.get("idList") == list_id:
+        if card.get("idList") == list_id and not card.get("closed", False):
             card_order.append(card_id)
 
     if reverse:
         card_order.reverse()
 
-    result = []
-
-    for cid in card_order:
-        result.append(cards_by_id[cid])
-
-    return result
+    return [cards_by_id[cid] for cid in card_order]
 
 
 def export_html(cards, checklists, outfile):
@@ -98,20 +91,23 @@ def export_html(cards, checklists, outfile):
 
         for card in cards:
 
-            f.write(f"<li><b>{card['name']}</b>")
+            name = html.escape(card["name"])
+            f.write(f"<li><b>{name}</b>")
 
             if card["desc"]:
-                desc = card["desc"].replace("\n", "<br>")
+                desc = html.escape(card["desc"]).replace("\n", "<br>")
                 f.write(f"<br><i>{desc}</i>")
 
             for cl in checklists.get(card["id"], []):
 
-                f.write(f"<br><b>{cl['name']}</b>")
+                cl_name = html.escape(cl["name"])
+                f.write(f"<br><b>{cl_name}</b>")
                 f.write("<ul>")
 
                 for item in cl["items"]:
+                    text = html.escape(item["text"])
                     f.write(
-                        f"<li>{item['checked']} {item['text']}</li>"
+                        f"<li>{item['checked']} {text}</li>"
                     )
 
                 f.write("</ul>")
@@ -219,8 +215,6 @@ def main():
         export_html(cards, checklists, outfile)
     else:
         export_xlsx(cards, checklists, outfile)
-
-    print(f"Written: {outfile}")
 
 
 if __name__ == "__main__":
