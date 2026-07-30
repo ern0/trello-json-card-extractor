@@ -86,17 +86,17 @@ def export_html(cards, checklists, outfile):
 <title>Trello export</title>
 </head>
 <body>
-<ul>
 """)
 
+        f.write("<hr/>")
         for card in cards:
 
             name = html.escape(card["name"])
-            f.write(f"<li><b>{name}</b>")
+            f.write(f"<h3>{name}</h3>")
 
             if card["desc"]:
                 desc = html.escape(card["desc"]).replace("\n", "<br>")
-                f.write(f"<br><i>{desc}</i>")
+                f.write(f"{desc}")
 
             for cl in checklists.get(card["id"], []):
 
@@ -112,10 +112,9 @@ def export_html(cards, checklists, outfile):
 
                 f.write("</ul>")
 
-            f.write("</li>\n")
+            f.write("<br/><hr/>\n")
 
         f.write("""
-</ul>
 </body>
 </html>
 """)
