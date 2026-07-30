@@ -75,6 +75,23 @@ def get_cards(data, list_id, reverse=False):
     return [cards_by_id[cid] for cid in card_order]
 
 
+def backticks_to_code(text):
+
+    parts = text.split("`")
+    if len(parts) < 2:
+        return text
+
+    result = parts[0]
+    for n, part in enumerate(parts[1:]):
+        tag = "&nbsp;&nbsp;<code>" if n % 2 == 0 else "</code>"
+        result += tag + part
+
+    if len(parts) % 2 == 0:
+        result += "</code>"
+
+    return result
+
+
 def export_html(cards, checklists, outfile):
 
     with open(outfile, "w", encoding="utf-8") as f:
@@ -95,7 +112,10 @@ def export_html(cards, checklists, outfile):
             f.write(f"<h3>{name}</h3>")
 
             if card["desc"]:
-                desc = html.escape(card["desc"]).replace("\n", "<br>")
+                desc = html.escape(card["desc"]);
+                desc = desc.replace("\n-", "\n&nbsp;•")
+                desc = desc.replace("\n", "<br>")
+                desc = backticks_to_code(desc)
                 f.write(f"{desc}")
 
             for cl in checklists.get(card["id"], []):
